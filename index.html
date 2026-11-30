@@ -1,0 +1,2112 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>HR Panel</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:       var(--tg-theme-bg-color,#18181b);
+  --bg2:      var(--tg-theme-secondary-bg-color,#27272a);
+  --bg3:      color-mix(in srgb,var(--bg2) 60%,var(--bg) 40%);
+  --text:     var(--tg-theme-text-color,#fafafa);
+  --hint:     var(--tg-theme-hint-color,#71717a);
+  --link:     var(--tg-theme-link-color,#3b82f6);
+  --btn:      var(--tg-theme-button-color,#3b82f6);
+  --btn-text: var(--tg-theme-button-text-color,#ffffff);
+  --sep:      var(--tg-theme-section-separator_color,rgba(255,255,255,.08));
+
+  --green:  #22c55e;
+  --red:    #ef4444;
+  --orange: #f59e0b;
+  --purple: #a855f7;
+  --blue:   #3b82f6;
+
+  --r:    14px;
+  --r-sm: 10px;
+  --r-xs: 6px;
+  --hdr:  54px;
+  --tb:   49px;
+  --safe: env(safe-area-inset-bottom,0px);
+}
+
+html,body{
+  height:100%;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',system-ui,sans-serif;
+  font-size:15px;line-height:1.4;
+  -webkit-font-smoothing:antialiased;overscroll-behavior:none;
+}
+input,textarea,select{font-family:inherit;font-size:inherit}
+
+/* ── Layout ── */
+#app{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+
+#header{
+  height:var(--hdr);padding:0 16px;
+  display:flex;align-items:center;gap:12px;flex-shrink:0;
+  background:rgba(24,24,27,.82);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:.5px solid var(--sep);
+  position:relative;z-index:10;
+}
+
+#scroll{
+  flex:1;overflow-y:auto;
+  padding:14px 14px calc(var(--tb) + var(--safe) + 14px);
+  -webkit-overflow-scrolling:touch;
+}
+
+/* ── iOS Bottom Tab Bar ── */
+#tab-bar{
+  position:fixed;bottom:0;left:0;right:0;
+  height:calc(var(--tb) + var(--safe));
+  padding-bottom:var(--safe);
+  display:flex;align-items:stretch;
+  background:rgba(24,24,27,.88);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border-top:.5px solid var(--sep);
+  overflow-x:auto;scrollbar-width:none;
+  z-index:100;
+}
+#tab-bar::-webkit-scrollbar{display:none}
+
+.tb-item{
+  flex:1;min-width:58px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;padding:6px 4px 2px;cursor:pointer;
+  color:var(--hint);transition:color .15s;
+  -webkit-tap-highlight-color:transparent;border:none;background:none;
+}
+.tb-item.active{color:var(--btn)}
+.tb-item:active{opacity:.6}
+.tb-ico{width:24px;height:24px;flex-shrink:0}
+.tb-lbl{font-size:10px;font-weight:500;letter-spacing:.1px;white-space:nowrap}
+
+/* ── Header ── */
+.h-avatar{
+  width:34px;height:34px;border-radius:50%;
+  background:rgba(59,130,246,.18);color:var(--btn);
+  font-size:12px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.h-info{flex:1;min-width:0}
+.h-name{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h-sub{font-size:11px;color:var(--hint);margin-top:1px}
+.role-tag{
+  font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;
+  padding:3px 8px;border-radius:20px;flex-shrink:0;
+}
+.role-tag.worker    {background:rgba(34,197,94,.14);color:var(--green)}
+.role-tag.admin     {background:rgba(59,130,246,.14);color:var(--blue)}
+.role-tag.superadmin{background:rgba(168,85,247,.14);color:var(--purple)}
+
+/* ── Section Header ── */
+.sec-hdr{display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px}
+.sec-title{font-size:12px;font-weight:700;color:var(--hint);text-transform:uppercase;letter-spacing:.6px}
+.sec-count{font-size:12px;color:var(--hint)}
+.sec-add{
+  width:28px;height:28px;border-radius:50%;
+  background:rgba(59,130,246,.12);color:var(--btn);
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;cursor:pointer;line-height:1;
+  -webkit-tap-highlight-color:transparent;transition:opacity .15s;
+}
+.sec-add:active{opacity:.6}
+
+/* ── Cards (iOS grouped) ── */
+.card{
+  background:var(--bg2);border-radius:var(--r);
+  overflow:hidden;margin-bottom:10px;
+}
+.card-header{
+  padding:12px 16px 0;
+  font-size:11px;font-weight:700;color:var(--hint);
+  text-transform:uppercase;letter-spacing:.6px;
+}
+.card-body{padding:0 16px 12px}
+.card-full{padding:16px}
+
+.card-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:11px 16px;border-bottom:.5px solid var(--sep);min-height:44px;
+}
+.card-row:last-child{border-bottom:none}
+.row-label{font-size:14px;color:var(--hint)}
+.row-value{font-size:14px;font-weight:600;text-align:right;max-width:60%;color:var(--text)}
+
+/* ── Stats Grid ── */
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.stats-row.two{grid-template-columns:repeat(2,1fr)}
+.stat{
+  background:var(--bg2);border-radius:var(--r-sm);
+  padding:14px 10px;text-align:center;
+}
+.stat-n{font-size:28px;font-weight:800;letter-spacing:-1px}
+.stat-l{font-size:11px;color:var(--hint);margin-top:3px;font-weight:500}
+.stat.green .stat-n{color:var(--green)}
+.stat.red   .stat-n{color:var(--red)}
+.stat.orange .stat-n{color:var(--orange)}
+.stat.blue  .stat-n{color:var(--blue)}
+
+/* ── Action Grid ── */
+.act-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.act-btn{
+  background:var(--bg2);border:none;border-radius:var(--r);
+  padding:18px 12px 14px;cursor:pointer;color:var(--text);
+  text-align:center;transition:transform .12s,opacity .12s;
+  -webkit-tap-highlight-color:transparent;
+}
+.act-btn:active{transform:scale(.92);opacity:.8}
+.act-btn:disabled{opacity:.25;cursor:not-allowed;transform:none}
+.act-btn .a-ico{
+  width:40px;height:40px;border-radius:12px;
+  margin:0 auto 10px;display:flex;align-items:center;justify-content:center;
+}
+.act-btn .a-ico svg{width:20px;height:20px}
+.act-btn .a-lbl{font-size:13px;font-weight:600}
+.act-btn.success .a-ico{background:rgba(34,197,94,.15);color:var(--green)}
+.act-btn.danger  .a-ico{background:rgba(239,68,68,.15);color:var(--red)}
+.act-btn.warning .a-ico{background:rgba(245,158,11,.15);color:var(--orange)}
+.act-btn.primary .a-ico{background:rgba(59,130,246,.15);color:var(--blue)}
+.act-btn.muted   .a-ico{background:rgba(255,255,255,.07);color:var(--hint)}
+
+/* ── Timeline ── */
+.timeline{display:flex;padding:4px 0 8px;position:relative}
+.timeline::before{
+  content:"";position:absolute;top:27px;left:calc(16%);right:calc(16%);
+  height:2px;background:var(--sep);z-index:0;
+}
+.tl-item{flex:1;text-align:center;position:relative;z-index:1}
+.tl-dot{
+  width:40px;height:40px;border-radius:50%;
+  margin:0 auto 8px;display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:800;border:2px solid transparent;
+}
+.tl-dot.done  {background:rgba(34,197,94,.15);border-color:var(--green);color:var(--green)}
+.tl-dot.active{background:rgba(59,130,246,.15);border-color:var(--blue);color:var(--blue)}
+.tl-dot.empty {background:var(--bg);border-color:var(--sep);color:var(--hint)}
+.tl-time{font-size:13px;font-weight:700;line-height:1}
+.tl-lbl {font-size:11px;color:var(--hint);margin-top:3px}
+
+/* ── Status Dot ── */
+.sdot{width:10px;height:10px;border-radius:50%;display:inline-block;flex-shrink:0}
+.sdot.green {background:var(--green)}
+.sdot.red   {background:var(--red)}
+.sdot.orange{background:var(--orange)}
+.sdot.blue  {background:var(--blue)}
+.sdot.dim   {background:rgba(255,255,255,.15)}
+
+/* ── List Items ── */
+.list-item{
+  display:flex;align-items:center;gap:12px;
+  padding:11px 16px;border-bottom:.5px solid var(--sep);min-height:52px;
+}
+.list-item:last-child{border-bottom:none}
+.list-item.tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.list-item.tap:active{background:rgba(255,255,255,.04)}
+.li-av{
+  width:38px;height:38px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;
+  background:rgba(59,130,246,.14);color:var(--blue);
+}
+.li-info{flex:1;min-width:0}
+.li-name{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li-sub{font-size:12px;color:var(--hint);margin-top:2px}
+.li-right{flex-shrink:0;display:flex;align-items:center;gap:8px}
+.chevron{color:rgba(255,255,255,.2);font-size:20px;font-weight:300}
+
+/* ── Chips ── */
+.chip{font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;display:inline-block;white-space:nowrap}
+.chip-present {background:rgba(34,197,94,.12);color:var(--green)}
+.chip-late    {background:rgba(245,158,11,.12);color:var(--orange)}
+.chip-absent  {background:rgba(255,255,255,.07);color:var(--hint)}
+.chip-lunch   {background:rgba(59,130,246,.12);color:var(--blue)}
+.chip-pending {background:rgba(245,158,11,.12);color:var(--orange)}
+.chip-approved{background:rgba(34,197,94,.12);color:var(--green)}
+.chip-rejected{background:rgba(239,68,68,.12);color:var(--red)}
+
+/* ── History ── */
+.hist-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 16px;border-bottom:.5px solid var(--sep);
+}
+.hist-item:last-child{border-bottom:none}
+.hist-date{font-size:13px;color:var(--hint);min-width:68px}
+.hist-times{flex:1;font-size:13px}
+.hist-dur{font-size:12px;color:var(--hint)}
+
+/* ── Leave Cards ── */
+.leave-card{background:var(--bg2);border-radius:var(--r);padding:0;overflow:hidden;margin-bottom:8px}
+.leave-body{padding:14px 16px}
+.leave-hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.leave-name{font-size:14px;font-weight:700}
+.leave-dates{font-size:15px;font-weight:700;margin-bottom:2px}
+.leave-meta{font-size:12px;color:var(--hint)}
+.leave-reason{font-size:13px;color:var(--hint);margin:8px 0 12px;line-height:1.5}
+.leave-acts{display:flex;gap:8px}
+.la-btn{
+  flex:1;padding:10px;border:none;border-radius:var(--r-sm);
+  font-size:13px;font-weight:700;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:opacity .15s;
+}
+.la-btn:active{opacity:.7}
+.la-btn.approve{background:rgba(34,197,94,.12);color:var(--green)}
+.la-btn.reject {background:rgba(239,68,68,.10);color:var(--red)}
+
+/* ── Forms ── */
+.form-group{margin-bottom:16px}
+.form-label{
+  display:block;font-size:12px;font-weight:700;color:var(--hint);
+  text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;
+}
+.form-input{
+  width:100%;background:var(--bg);
+  border:1.5px solid rgba(255,255,255,.1);
+  border-radius:var(--r-sm);padding:12px 14px;
+  color:var(--text);font-size:15px;outline:none;
+  -webkit-appearance:none;color-scheme:dark;
+  transition:border-color .2s;
+}
+.form-input:focus{border-color:var(--btn)}
+.form-input::placeholder{color:var(--hint)}
+select.form-input{cursor:pointer}
+textarea.form-input{resize:none;line-height:1.5}
+.form-hint{font-size:12px;color:var(--hint);margin-top:6px;line-height:1.45}
+
+.btn-primary{
+  width:100%;background:var(--btn);color:var(--btn-text);
+  border:none;border-radius:var(--r);padding:15px;
+  font-size:16px;font-weight:700;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:opacity .15s;
+}
+.btn-primary:active{opacity:.8}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed}
+.btn-secondary{
+  width:100%;background:rgba(59,130,246,.1);color:var(--blue);
+  border:none;border-radius:var(--r);padding:13px;
+  font-size:15px;font-weight:600;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:opacity .15s;
+  margin-top:8px;
+}
+.btn-secondary:active{opacity:.7}
+.btn-danger{
+  width:100%;background:rgba(239,68,68,.1);color:var(--red);
+  border:none;border-radius:var(--r);padding:13px;
+  font-size:15px;font-weight:600;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:opacity .15s;
+  margin-top:8px;
+}
+.btn-danger:active{opacity:.7}
+
+/* ── Toggle ── */
+.toggle-wrap{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:.5px solid var(--sep)}
+.toggle-wrap:last-child{border-bottom:none}
+.toggle-label{font-size:14px}
+.toggle{position:relative;width:44px;height:26px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-track{
+  position:absolute;inset:0;border-radius:26px;cursor:pointer;
+  background:rgba(255,255,255,.15);transition:background .2s;
+}
+.toggle input:checked + .toggle-track{background:var(--green)}
+.toggle-thumb{
+  position:absolute;top:3px;left:3px;width:20px;height:20px;
+  border-radius:50%;background:#fff;transition:left .2s;pointer-events:none;
+}
+.toggle input:checked ~ .toggle-thumb{left:21px}
+
+/* ── Info Box ── */
+.info-box{
+  background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.15);
+  border-radius:var(--r-sm);padding:13px 14px;margin-bottom:10px;
+}
+.info-box p{font-size:13px;color:var(--hint);line-height:1.55}
+
+/* ── Invite Box ── */
+.invite-box{
+  background:rgba(34,197,94,.06);border:1px solid rgba(34,197,94,.2);
+  border-radius:var(--r-sm);padding:14px;margin-bottom:10px;
+}
+.invite-link{font-size:13px;word-break:break-all;color:var(--green);margin-bottom:10px;line-height:1.45}
+.copy-btn{
+  background:rgba(34,197,94,.12);color:var(--green);
+  border:none;border-radius:var(--r-xs);
+  padding:10px 16px;font-size:13px;font-weight:600;cursor:pointer;
+  flex:1;text-align:center;
+}
+.copy-btn:active{opacity:.7}
+.share-btn{
+  flex:1;text-align:center;
+  background:rgba(59,130,246,.12);color:var(--blue);
+  border:none;border-radius:var(--r-xs);
+  padding:10px 16px;font-size:13px;font-weight:600;cursor:pointer;
+}
+.share-btn:active{opacity:.7}
+.invite-code{
+  font-family:'SF Mono','Menlo','Courier New',monospace;
+  font-size:19px;font-weight:700;letter-spacing:2px;
+  color:var(--green);text-align:center;
+  padding:16px 14px;
+  background:rgba(34,197,94,.06);
+  border:1.5px dashed rgba(34,197,94,.28);
+  border-radius:var(--r-sm);margin-bottom:12px;
+  word-break:break-all;line-height:1.5;
+  user-select:all;
+}
+.invite-actions{display:flex;gap:8px;}
+
+/* ── Branch Card ── */
+.branch-card{
+  background:var(--bg2);border-radius:var(--r);
+  padding:14px 16px;margin-bottom:8px;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  display:flex;align-items:center;gap:12px;
+}
+.branch-card:active{opacity:.75}
+.branch-ico{
+  width:40px;height:40px;border-radius:12px;flex-shrink:0;
+  background:rgba(59,130,246,.12);color:var(--blue);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;
+}
+.branch-info{flex:1;min-width:0}
+.branch-name{font-size:15px;font-weight:700}
+.branch-meta{font-size:12px;color:var(--hint);margin-top:2px}
+
+/* ── Status Banner ── */
+.status-banner{padding:20px 16px;text-align:center}
+.status-dot-lg{
+  width:54px;height:54px;border-radius:50%;
+  margin:0 auto 10px;display:flex;align-items:center;justify-content:center;
+}
+.status-dot-lg.green {background:rgba(34,197,94,.12);border:2px solid rgba(34,197,94,.3)}
+.status-dot-lg.orange{background:rgba(245,158,11,.12);border:2px solid rgba(245,158,11,.3)}
+.status-dot-lg.dim   {background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.1)}
+.status-dot-lg.blue  {background:rgba(59,130,246,.12);border:2px solid rgba(59,130,246,.3)}
+.sdot-inner{width:20px;height:20px;border-radius:50%}
+.sdot-inner.green {background:var(--green)}
+.sdot-inner.orange{background:var(--orange)}
+.sdot-inner.dim   {background:var(--hint)}
+.sdot-inner.blue  {background:var(--blue)}
+.status-label{font-size:17px;font-weight:700}
+.status-date{font-size:12px;color:var(--hint);margin-top:3px}
+
+/* ── Skeleton ── */
+@keyframes shimmer{
+  0%  {background-position:200% 0}
+  100%{background-position:-200% 0}
+}
+.skel{
+  background:linear-gradient(90deg,var(--bg2) 25%,var(--bg3) 50%,var(--bg2) 75%);
+  background-size:200% 100%;
+  animation:shimmer 1.6s ease infinite;
+  border-radius:8px;
+}
+.skel-card{background:var(--bg2);border-radius:var(--r);padding:16px;margin-bottom:10px}
+.skel-h{height:14px;margin-bottom:10px}
+.skel-row{height:10px;margin-bottom:8px}
+.skel-row.short{width:60%}
+.skel-row.xshort{width:35%}
+.skel-av{width:38px;height:38px;border-radius:50%;flex-shrink:0}
+
+/* ── Empty ── */
+.empty-state{text-align:center;padding:56px 20px}
+.empty-ico{
+  width:56px;height:56px;border-radius:18px;
+  background:var(--bg2);margin:0 auto 16px;
+  display:flex;align-items:center;justify-content:center;
+}
+.empty-ico span{font-size:26px;font-weight:800;color:var(--hint)}
+.empty-txt{font-size:14px;color:var(--hint);line-height:1.6}
+
+/* ── Toast ── */
+#toast{
+  position:fixed;bottom:calc(var(--tb) + var(--safe) + 12px);left:50%;
+  transform:translateX(-50%) translateY(8px);
+  background:rgba(39,39,42,.96);color:var(--text);
+  padding:10px 20px;border-radius:24px;
+  font-size:14px;font-weight:500;opacity:0;
+  transition:opacity .22s,transform .22s;z-index:999;
+  white-space:nowrap;max-width:88vw;text-align:center;
+  backdrop-filter:blur(16px);pointer-events:none;
+  border:1px solid rgba(255,255,255,.08);
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div class="h-avatar" id="h-av">?</div>
+    <div class="h-info">
+      <div class="h-name" id="h-name">HR Panel</div>
+      <div class="h-sub"  id="h-sub">Yuklanmoqda</div>
+    </div>
+    <span class="role-tag" id="h-badge"></span>
+  </div>
+  <div id="scroll">
+    <div id="skeleton-boot">
+      <div class="skel-card">
+        <div class="skel skel-h" style="width:50%;margin-bottom:16px"></div>
+        <div class="skel skel-row"></div>
+        <div class="skel skel-row short"></div>
+      </div>
+      <div class="skel-card">
+        <div style="display:flex;gap:12px;margin-bottom:12px">
+          <div class="skel skel-av"></div>
+          <div style="flex:1">
+            <div class="skel skel-row" style="margin-bottom:8px"></div>
+            <div class="skel skel-row short"></div>
+          </div>
+        </div>
+        <div class="skel skel-row"></div>
+        <div class="skel skel-row xshort"></div>
+      </div>
+    </div>
+  </div>
+  <nav id="tab-bar"></nav>
+</div>
+<div id="toast"></div>
+
+<script>
+const API = window.HRBOT_API_URL || "https://configuring-secretariat-personnel-basement.trycloudflare.com";
+const BOT_USERNAME = "hr_boshqaruv_bot";
+
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+tg.disableVerticalSwipes?.();
+
+const MB = tg.MainButton;
+const BB = tg.BackButton;
+
+const S = {me:null, today:null, activeTab:null, stack:[], lookups:{}};
+
+// ── SVG Icons ────────────────────────────────────────────────────────────────
+const I = {
+  home:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
+  cal:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+  leave: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg>`,
+  user:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+  chart: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
+  team:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>`,
+  eye:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  edit:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4z"/></svg>`,
+  grid:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>`,
+  gear:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>`,
+  build: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>`,
+  clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+  chkin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  out:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
+  food:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 010 8h-1"/><path d="M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>`,
+  back:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
+};
+
+// ── API ──────────────────────────────────────────────────────────────────────
+async function api(path, opts={}) {
+  const r = await fetch(API + path, {
+    method:  opts.method || "GET",
+    headers: {"Content-Type":"application/json","Authorization":"tma "+tg.initData,...opts.headers},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const json = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(json.detail || "Xato yuz berdi");
+  return json;
+}
+
+async function getLookup(key) {
+  if (S.lookups[key]) return S.lookups[key];
+  const data = await api(`/api/lookup/${key}`);
+  S.lookups[key] = data;
+  return data;
+}
+
+// ── Toast & Haptics ──────────────────────────────────────────────────────────
+let _tt;
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(_tt);
+  _tt = setTimeout(() => el.classList.remove("show"), 2800);
+}
+const hap = {
+  ok:    () => tg.HapticFeedback?.notificationOccurred("success"),
+  err:   () => tg.HapticFeedback?.notificationOccurred("error"),
+  warn:  () => tg.HapticFeedback?.notificationOccurred("warning"),
+  light: () => tg.HapticFeedback?.impactOccurred("light"),
+  med:   () => tg.HapticFeedback?.impactOccurred("medium"),
+};
+
+// ── Utils ────────────────────────────────────────────────────────────────────
+const initials = n => (n||"?").split(" ").slice(0,2).map(w=>w[0]).join("").toUpperCase();
+const fmtDate  = iso => {if(!iso)return""; const [y,m,d]=iso.split("-"); return `${d}.${m}.${y}`};
+const today    = () => new Date().toISOString().slice(0,10);
+const thisMonth= () => new Date().toISOString().slice(0,7);
+
+function chip(label, cls) { return `<span class="chip ${cls}">${label}</span>`; }
+function statusChip(st, atLunch) {
+  if (atLunch) return chip("Tushlikda","chip-lunch");
+  const M = {present:["Keldi","chip-present"],late:["Kech keldi","chip-late"],
+             absent:["Kelmadi","chip-absent"],on_leave:["Ta'tilida","chip-approved"],
+             holiday:["Dam olish","chip-approved"]};
+  const [l,c] = M[st] || ["—","chip-absent"];
+  return chip(l, c);
+}
+function leaveChip(st) {
+  const M = {pending:["Kutilmoqda","chip-pending"],
+             approved:["Tasdiqlandi","chip-approved"],rejected:["Rad etildi","chip-rejected"]};
+  const [l,c] = M[st] || [st,"chip-absent"];
+  return chip(l, c);
+}
+
+function setContent(html) { document.getElementById("scroll").innerHTML = html; }
+
+function skeletonList(rows=3) {
+  const row = `<div class="list-item">
+    <div class="skel skel-av"></div>
+    <div style="flex:1">
+      <div class="skel skel-row" style="margin-bottom:8px"></div>
+      <div class="skel skel-row short"></div>
+    </div>
+  </div>`;
+  return `<div class="card">${row.repeat(rows)}</div>`;
+}
+function skeletonCard() {
+  return `<div class="skel-card">
+    <div class="skel skel-h" style="width:55%;margin-bottom:14px"></div>
+    <div class="skel skel-row"></div>
+    <div class="skel skel-row short"></div>
+    <div class="skel skel-row xshort" style="margin-bottom:0"></div>
+  </div>`;
+}
+function emptyState(letter, title, sub="") {
+  return `<div class="empty-state">
+    <div class="empty-ico"><span>${letter}</span></div>
+    <div style="font-size:16px;font-weight:700;margin-bottom:6px">${title}</div>
+    ${sub?`<div class="empty-txt">${sub}</div>`:""}
+  </div>`;
+}
+
+function extractCode(link) {
+  const m = link.match(/invite_(.+)$/);
+  return m ? m[1] : link;
+}
+
+function inviteBox(link) {
+  const code = extractCode(link);
+  return `<div class="invite-box">
+    <div style="font-size:11px;font-weight:700;color:var(--hint);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">Tasdiqlash kodi · 24 soat amal qiladi</div>
+    <div class="invite-code" onclick="copyInviteCode('${code}','${link}')">${code}</div>
+    <div class="invite-actions">
+      <button class="copy-btn" onclick="copyInviteCode('${code}','${link}')">Nusxa olish</button>
+      <button class="share-btn" onclick="shareInvite('${link}','${code}')">Yuborish</button>
+    </div>
+  </div>`;
+}
+
+function copyInviteCode(code, link) {
+  hap.ok();
+  navigator.clipboard?.writeText(code)
+    .then(() => toast("Kod nusxa olindi"))
+    .catch(() => navigator.clipboard?.writeText(link).then(() => toast("Havola nusxa olindi")));
+}
+
+function shareInvite(link, code) {
+  hap.light();
+  const text = encodeURIComponent("Botga ulanish uchun tasdiqlash kodingiz: " + code);
+  const url  = encodeURIComponent(link);
+  tg.openLink("https://t.me/share/url?url=" + url + "&text=" + text);
+}
+
+// ── Navigation ───────────────────────────────────────────────────────────────
+const TABS = {
+  worker:     [
+    {id:"home",      lbl:"Bugun",    ico:"home"},
+    {id:"history",   lbl:"Tarix",    ico:"cal"},
+    {id:"leave-w",   lbl:"Ta'til",   ico:"leave"},
+    {id:"profile",   lbl:"Profil",   ico:"user"},
+  ],
+  admin:      [
+    {id:"monitoring",  lbl:"Bugun",    ico:"eye"},
+    {id:"workers-a",   lbl:"Xodimlar", ico:"team"},
+    {id:"leaves-a",    lbl:"Ta'tillar",ico:"leave"},
+    {id:"report",      lbl:"Hisobot",  ico:"chart"},
+    {id:"att-edit",    lbl:"Davomat",  ico:"edit"},
+    {id:"positions-a", lbl:"Lavozim",  ico:"user"},
+    {id:"schedules-a", lbl:"Jadval",   ico:"clock"},
+  ],
+  superadmin: [
+    {id:"dashboard", lbl:"Asosiy",   ico:"grid"},
+    {id:"monitoring",lbl:"Monitor",  ico:"eye"},
+    {id:"workers-sa",lbl:"Xodimlar", ico:"team"},
+    {id:"report-sa", lbl:"Hisobot",  ico:"chart"},
+    {id:"branches",  lbl:"Filiallar",ico:"build"},
+    {id:"positions", lbl:"Lavozim",  ico:"user"},
+    {id:"schedules", lbl:"Jadval",   ico:"clock"},
+    {id:"admins",    lbl:"Adminlar", ico:"team"},
+    {id:"settings",  lbl:"Sozlama",  ico:"gear"},
+  ],
+};
+
+function buildNav(role) {
+  const tabs = TABS[role] || TABS.worker;
+  document.getElementById("tab-bar").innerHTML = tabs.map(t =>
+    `<button class="tb-item" data-tab="${t.id}" onclick="switchTab('${t.id}')">
+      <span class="tb-ico">${I[t.ico]||I.home}</span>
+      <span class="tb-lbl">${t.lbl}</span>
+    </button>`
+  ).join("");
+  switchTab(tabs[0].id);
+}
+
+function switchTab(id) {
+  clearStack();
+  S.activeTab = id;
+  document.querySelectorAll(".tb-item").forEach(t =>
+    t.classList.toggle("active", t.dataset.tab === id));
+  hap.light();
+  renderTab(id);
+}
+
+function clearStack() { S.stack = []; hideBack(); hideMB(); }
+
+function pushView(renderFn, data={}) {
+  S.stack.push({renderFn, data});
+  showBack();
+  setContent(skeletonCard() + skeletonList());
+  renderFn(data).catch(e => setContent(emptyState("!", e.message)));
+}
+
+function popView() {
+  S.stack.pop();
+  hideMB();
+  if (S.stack.length === 0) { hideBack(); renderTab(S.activeTab); }
+  else {
+    const top = S.stack[S.stack.length - 1];
+    setContent(skeletonCard());
+    top.renderFn(top.data).catch(e => setContent(emptyState("!", e.message)));
+  }
+}
+
+function showBack() { BB.show(); BB.onClick(popView); }
+function hideBack() { BB.hide(); BB.offClick(popView); }
+function showMB(text, fn, color) {
+  MB.setText(text); if(color)MB.color=color; MB.onClick(fn); MB.show();
+}
+function hideMB() { MB.hide(); MB.offClick(); }
+
+async function renderTab(id) {
+  setContent(skeletonCard() + skeletonList());
+  try {
+    switch(id) {
+      case "home":       await Worker.renderHome();      break;
+      case "history":    await Worker.renderHistory();   break;
+      case "leave-w":    await Worker.renderLeave();     break;
+      case "profile":         Worker.renderProfile();    break;
+      case "monitoring": await Admin.renderMonitoring(); break;
+      case "workers-a":  await Admin.renderWorkers();    break;
+      case "leaves-a":   await Admin.renderLeaves();     break;
+      case "report":          Admin.renderReport();      break;
+      case "att-edit":    await Admin.renderAttEdit();  break;
+      case "positions-a": await SA.renderPositions();   break;
+      case "schedules-a": await SA.renderSchedules();   break;
+      case "dashboard":   await SA.renderDashboard();   break;
+      case "workers-sa": await SA.renderWorkers();       break;
+      case "report-sa":       SA.renderReport();         break;
+      case "branches":   await SA.renderBranches();      break;
+      case "positions":  await SA.renderPositions();     break;
+      case "schedules":  await SA.renderSchedules();     break;
+      case "admins":     await SA.renderAdmins();        break;
+      case "settings":   await SA.renderSettings();      break;
+      default: setContent(emptyState("?","Tez orada"));
+    }
+  } catch(e) { setContent(emptyState("!", e.message)); }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  WORKER MODULE
+// ════════════════════════════════════════════════════════════════════════════
+const Worker = {
+
+  async renderHome() {
+    S.today = await api("/api/attendance/today");
+    const t = S.today;
+    const stCfg = {
+      present:  ["green","Ish joyida"],
+      late:     ["orange","Kech keldi"],
+      absent:   ["dim","Hali kelmagan"],
+      on_leave: ["blue","Ta'tilida"],
+      holiday:  ["blue","Dam olish kuni"],
+    };
+    const [scol, slbl] = stCfg[t.status] || stCfg.absent;
+    const dayStr = new Date().toLocaleDateString("uz-UZ",
+      {weekday:"long",day:"numeric",month:"long"});
+
+    const tl = [
+      {cls:t.check_in?"done":"empty", time:t.check_in||"--:--",  lbl:"Keldi",   letter:"CI"},
+      {cls:t.lunch_out?(t.lunch_in?"done":"active"):"empty",
+       time:t.lunch_out||"--:--", lbl:"Tushlik", letter:"T"},
+      {cls:t.check_out?"done":"empty",time:t.check_out||"--:--", lbl:"Ketdi",   letter:"KE"},
+    ];
+
+    let workRow = "";
+    if (t.work_minutes != null) {
+      const h=Math.floor(t.work_minutes/60), m=t.work_minutes%60;
+      workRow = `<div class="card-row"><span class="row-label">Ish vaqti</span>
+        <span class="row-value">${h}s ${m}d</span></div>`;
+    }
+
+    const canCI = !t.check_in;
+    const canCO = t.check_in && !t.check_out;
+    const canLO = t.check_in && !t.check_out && !t.lunch_out;
+    const canLI = t.lunch_out && !t.lunch_in && !t.check_out;
+
+    setContent(`
+      <div class="card">
+        <div class="status-banner">
+          <div class="status-dot-lg ${scol}">
+            <div class="sdot-inner ${scol}"></div>
+          </div>
+          <div class="status-label">${slbl}</div>
+          <div class="status-date">${dayStr}</div>
+        </div>
+        <div class="timeline" style="padding:0 8px 16px">
+          ${tl.map(i=>`<div class="tl-item">
+            <div class="tl-dot ${i.cls}">${i.letter}</div>
+            <div class="tl-time">${i.time}</div>
+            <div class="tl-lbl">${i.lbl}</div>
+          </div>`).join("")}
+        </div>
+        ${workRow?`<div style="border-top:.5px solid var(--sep)">${workRow}</div>`:""}
+      </div>
+      <div class="act-grid">
+        <button class="act-btn${canCI?" success":""}" onclick="Worker.checkin()" ${canCI?"":"disabled"}>
+          <div class="a-ico">${I.chkin}</div><div class="a-lbl">Keldim</div></button>
+        <button class="act-btn${canCO?" danger":""}" onclick="Worker.checkout()" ${canCO?"":"disabled"}>
+          <div class="a-ico">${I.out}</div><div class="a-lbl">Ketdim</div></button>
+        <button class="act-btn${canLO?" warning":""}" onclick="Worker.lunchOut()" ${canLO?"":"disabled"}>
+          <div class="a-ico">${I.food}</div><div class="a-lbl">Tushlikka</div></button>
+        <button class="act-btn${canLI?" primary":""}" onclick="Worker.lunchIn()" ${canLI?"":"disabled"}>
+          <div class="a-ico">${I.back}</div><div class="a-lbl">Qaytdim</div></button>
+      </div>`);
+  },
+
+  _getGPS() {
+    // Birinchi yuqori aniqlik bilan, keyin past aniqlik fallback
+    const tryOnce = (opts) => new Promise((res, rej) =>
+      navigator.geolocation.getCurrentPosition(res, rej, opts));
+    return tryOnce({enableHighAccuracy:true, timeout:25000, maximumAge:30000})
+      .catch(err => {
+        if (err && err.code === 3) {
+          return tryOnce({enableHighAccuracy:false, timeout:15000, maximumAge:60000});
+        }
+        throw err;
+      });
+  },
+
+  _gpsErrorMessage(e) {
+    if (!e) return "GPS xatosi";
+    if (e.code === 1) return "❌ Joylashuvga ruxsat berilmagan.\n\nTelefon sozlamalaridan Telegram uchun joylashuv ruxsatini yoqing va qayta urinib ko'ring.";
+    if (e.code === 2) return "📡 GPS signali topilmadi.\n\nOchiq joyga chiqib (deraza yoniga yoki tashqariga) qayta urinib ko'ring.";
+    if (e.code === 3) return "⏱ GPS vaqti tugadi.\n\nOchiq joyga chiqib qayta urinib ko'ring yoki bir-ikki daqiqa kutib qayta bosing (GPS qizimoqda).";
+    return e.message || "GPS xatosi";
+  },
+
+  checkin() {
+    hap.light();
+    tg.showPopup({
+      title:"Joylashuvni aniqlash",
+      message:"GPS orqali joriy joylashuv tekshiriladi.\nIltimos kuting...",
+      buttons:[{id:"ok",type:"ok"},{type:"cancel"}],
+    }, async btn => {
+      if (btn !== "ok") return;
+      toast("📍 GPS aniqlanmoqda...");
+      try {
+        const pos = await Worker._getGPS();
+        const data = await api("/api/attendance/checkin",{method:"POST",body:{
+          lat:pos.coords.latitude, lon:pos.coords.longitude, accuracy:pos.coords.accuracy||0}});
+        hap.ok(); toast(data.message||"Qabul qilindi");
+        Worker.renderHome();
+      } catch(e) {
+        hap.err();
+        tg.showAlert(Worker._gpsErrorMessage(e));
+      }
+    });
+  },
+
+  checkout() {
+    hap.light();
+    tg.showConfirm("Ish kunini tugatmoqchimisiz?", async ok => {
+      if (!ok) return;
+      try {
+        const data = await api("/api/attendance/checkout",{method:"POST"});
+        hap.ok(); toast(data.message||"Qayd etildi");
+        Worker.renderHome();
+      } catch(e) { tg.showAlert(e.message); }
+    });
+  },
+
+  async lunchOut() {
+    hap.light();
+    try {
+      const data = await api("/api/attendance/lunch_out",{method:"POST"});
+      hap.ok(); toast(data.message||"Tushlikka chiqdingiz");
+      Worker.renderHome();
+    } catch(e) { tg.showAlert(e.message); }
+  },
+
+  async lunchIn() {
+    hap.light();
+    try {
+      const data = await api("/api/attendance/lunch_in",{method:"POST"});
+      hap.ok(); toast(data.message||"Tushlikdan qaytdingiz");
+      Worker.renderHome();
+    } catch(e) { tg.showAlert(e.message); }
+  },
+
+  async renderHistory() {
+    const rows = await api("/api/attendance/history");
+    if (!rows.length) { setContent(emptyState("H","Davomat tarixi yo'q")); return; }
+    const sdot = {present:"green",late:"orange",absent:"dim",on_leave:"blue",holiday:"blue"};
+    const present = rows.filter(r=>["present","late"].includes(r.status)).length;
+    const late    = rows.filter(r=>r.status==="late").length;
+    const absent  = rows.filter(r=>r.status==="absent").length;
+    setContent(`
+      <div class="stats-row">
+        <div class="stat green"><div class="stat-n">${present}</div><div class="stat-l">Keldi</div></div>
+        <div class="stat orange"><div class="stat-n">${late}</div><div class="stat-l">Kech</div></div>
+        <div class="stat red"><div class="stat-n">${absent}</div><div class="stat-l">Kelmadi</div></div>
+      </div>
+      <div class="sec-hdr"><span class="sec-title">So'nggi 60 kun</span></div>
+      <div class="card">
+        ${rows.map(r => {
+          const dur = r.work_minutes!=null ?
+            `${Math.floor(r.work_minutes/60)}s ${r.work_minutes%60}d` : "";
+          return `<div class="hist-item">
+            <div class="hist-date">${fmtDate(r.date)}</div>
+            <div><span class="sdot ${sdot[r.status]||"dim"}"></span></div>
+            <div class="hist-times">${r.check_in||"–"} — ${r.check_out||"–"}</div>
+            <div class="hist-dur">${dur}</div>
+          </div>`;}).join("")}
+      </div>`);
+  },
+
+  async renderLeave() {
+    const leaves = await api("/api/leave/my");
+    const todayStr = today();
+    setContent(`
+      <div class="sec-hdr"><span class="sec-title">Yangi so'rov</span></div>
+      <div class="card card-full">
+        <div class="form-group">
+          <label class="form-label">Boshlanish sanasi</label>
+          <input class="form-input" type="date" id="lv-s" min="${todayStr}"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tugash sanasi</label>
+          <input class="form-input" type="date" id="lv-e" min="${todayStr}"/>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label">Sabab</label>
+          <textarea class="form-input" id="lv-r" rows="3" placeholder="Ta'til sababini kiriting"></textarea>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="Worker.submitLeave()">Yuborish</button>
+      ${leaves.length ? `
+        <div class="sec-hdr" style="margin-top:16px">
+          <span class="sec-title">So'rovlar tarixi</span>
+          <span class="sec-count">${leaves.length} ta</span>
+        </div>
+        ${leaves.map(lv => `
+          <div class="leave-card">
+            <div class="leave-body">
+              <div class="leave-hdr">
+                <div>
+                  <div class="leave-dates">${fmtDate(lv.start_date)} — ${fmtDate(lv.end_date)}</div>
+                  <div class="leave-meta">${lv.days} kun</div>
+                </div>
+                ${leaveChip(lv.status)}
+              </div>
+              <div class="leave-reason">${lv.reason}</div>
+            </div>
+          </div>`).join("")}` : ""}
+    `);
+  },
+
+  async submitLeave() {
+    hap.light();
+    const s = document.getElementById("lv-s")?.value;
+    const e = document.getElementById("lv-e")?.value;
+    const r = document.getElementById("lv-r")?.value.trim();
+    if (!s||!e||!r) { hap.warn(); toast("Barcha maydonlarni to'ldiring"); return; }
+    try {
+      const data = await api("/api/leave",{method:"POST",body:{start_date:s,end_date:e,reason:r}});
+      hap.ok(); toast(data.message||"Yuborildi");
+      Worker.renderLeave();
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+
+  renderProfile() {
+    const u = S.me;
+    const roleLabel = {worker:"Ishchi",admin:"Admin",superadmin:"Superadmin"};
+    setContent(`
+      <div class="card">
+        <div style="text-align:center;padding:24px 16px 16px">
+          <div style="width:72px;height:72px;border-radius:50%;
+            background:rgba(59,130,246,.14);color:var(--blue);
+            font-size:26px;font-weight:700;display:flex;
+            align-items:center;justify-content:center;margin:0 auto 12px">
+            ${initials(u.full_name)}</div>
+          <div style="font-size:20px;font-weight:800;margin-bottom:8px">${u.full_name}</div>
+          <span class="role-tag ${u.role}">${roleLabel[u.role]||u.role}</span>
+        </div>
+      </div>
+      <div class="sec-hdr"><span class="sec-title">Ma'lumotlar</span></div>
+      <div class="card">
+        <div class="card-row"><span class="row-label">Filial</span>
+          <span class="row-value">${u.branch?.name||"—"}</span></div>
+        <div class="card-row"><span class="row-label">Lavozim</span>
+          <span class="row-value">${u.position?.name||"—"}</span></div>
+        <div class="card-row"><span class="row-label">Jadval</span>
+          <span class="row-value">${u.schedule?.name||"—"}</span></div>
+        ${u.schedule ? `<div class="card-row"><span class="row-label">Ish vaqti</span>
+          <span class="row-value">${u.schedule.start_time} – ${u.schedule.end_time}</span></div>` : ""}
+        ${u.schedule?.lunch_start ? `<div class="card-row"><span class="row-label">Tushlik</span>
+          <span class="row-value">${u.schedule.lunch_start} – ${u.schedule.lunch_end}</span></div>` : ""}
+        ${u.salary ? `<div class="card-row"><span class="row-label">Oylik maosh</span>
+          <span class="row-value">${u.salary.toLocaleString()} so'm</span></div>` : ""}
+      </div>`);
+  },
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+//  ADMIN MODULE
+// ════════════════════════════════════════════════════════════════════════════
+const Admin = {
+
+  async renderMonitoring() {
+    const data = await api("/api/admin/monitoring");
+    if (!data.length) { setContent(emptyState("M","Ma'lumot yo'q")); return; }
+    let html = "";
+    for (const br of data) {
+      const rows = br.workers.map(w => `
+        <div class="list-item">
+          <div class="li-av">${initials(w.full_name)}</div>
+          <div class="li-info">
+            <div class="li-name">${w.full_name}</div>
+            <div class="li-sub">${[w.position,w.check_in?"Keldi: "+w.check_in:""].filter(Boolean).join(" · ")}</div>
+          </div>
+          <div class="li-right">${statusChip(w.at_lunch?"lunch":w.status, w.at_lunch)}</div>
+        </div>`).join("") ||
+        `<div class="card-row"><span class="row-label" style="color:var(--hint)">Xodimlar yo'q</span></div>`;
+      html += `
+        <div class="sec-hdr"><span class="sec-title">${br.branch_name}</span></div>
+        <div class="stats-row">
+          <div class="stat green"><div class="stat-n">${br.present}</div><div class="stat-l">Keldi</div></div>
+          <div class="stat red"><div class="stat-n">${br.absent}</div><div class="stat-l">Kelmadi</div></div>
+          <div class="stat blue"><div class="stat-n">${br.total}</div><div class="stat-l">Jami</div></div>
+        </div>
+        <div class="card">${rows}</div>`;
+    }
+    setContent(html);
+  },
+
+  async renderWorkers() {
+    const workers = await api("/api/admin/workers");
+    const rows = workers.map(w => `
+      <div class="list-item tap" onclick="Admin.workerDetail(${w.id})">
+        <div class="li-av">${initials(w.full_name)}</div>
+        <div class="li-info">
+          <div class="li-name">${w.full_name}</div>
+          <div class="li-sub">${[w.position?.name,w.branch?.name].filter(Boolean).join(" · ")}</div>
+        </div>
+        <div class="li-right">
+          <span class="sdot ${w.telegram_id?"green":"dim"}"></span>
+          <span class="chevron">›</span>
+        </div>
+      </div>`).join("");
+
+    setContent(`
+      <div class="sec-hdr">
+        <span class="sec-title">Xodimlar</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="sec-count">${workers.length} ta</span>
+          <span class="sec-add" onclick="Admin.addWorkerForm()">+</span>
+        </div>
+      </div>
+      <div class="card">${rows || emptyState("X","Xodimlar yo'q").replace('class="empty-state"','style="padding:32px 16px"')}</div>
+      <div class="info-box"><p>Yashil nuqta — bot bilan bog'langan xodim</p></div>`);
+  },
+
+  async workerDetail(wid) {
+    pushView(Admin._workerDetailView, {wid});
+  },
+
+  async _workerDetailView({wid}) {
+    const w = await api(`/api/admin/workers/${wid}`);
+    if (!w) { setContent(emptyState("!","Ishchi topilmadi")); return; }
+    const MONTHS = ["","Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentabr","Oktabr","Noyabr","Dekabr"];
+    const kpiRows = (w.kpi_records||[]).map(k =>
+      `<div class="card-row"><span class="row-label">${MONTHS[k.month]} ${k.year}</span>
+        <span class="row-value" style="color:var(--green)">${(k.amount||0).toLocaleString()} so'm${k.note?` · ${k.note}`:""}</span></div>`
+    ).join("") || `<div class="card-row"><span class="row-label" style="color:var(--hint)">KPI yozuvlar yo'q</span></div>`;
+    setContent(`
+      <div class="card">
+        <div style="text-align:center;padding:20px 16px 16px">
+          <div style="width:60px;height:60px;border-radius:50%;
+            background:rgba(59,130,246,.14);color:var(--blue);
+            font-size:22px;font-weight:700;display:flex;
+            align-items:center;justify-content:center;margin:0 auto 10px">
+            ${initials(w.full_name)}</div>
+          <div style="font-size:18px;font-weight:800">${w.full_name}</div>
+        </div>
+      </div>
+      <div class="sec-hdr"><span class="sec-title">Ma'lumotlar</span></div>
+      <div class="card">
+        <div class="card-row"><span class="row-label">Filial</span>
+          <span class="row-value">${w.branch?.name||"—"}</span></div>
+        <div class="card-row"><span class="row-label">Lavozim</span>
+          <span class="row-value">${w.position?.name||"—"}</span></div>
+        <div class="card-row"><span class="row-label">Jadval</span>
+          <span class="row-value">${w.schedule?.name||(w.custom_days?.length?"Custom":"—")}</span></div>
+        <div class="card-row"><span class="row-label">Oylik maosh</span>
+          <span class="row-value">${w.salary?(w.salary.toLocaleString()+" so'm"):"—"}</span></div>
+        <div class="card-row"><span class="row-label">Bot holati</span>
+          <span class="row-value">${w.telegram_id?"Bog'langan":"Bog'lanmagan"}</span></div>
+      </div>
+      ${w.invite_code ? `
+        <div class="sec-hdr"><span class="sec-title">Tasdiqlash kodi</span></div>
+        ${inviteBox("https://t.me/"+BOT_USERNAME+"?start=invite_"+w.invite_code)}` : ""}
+      <div class="sec-hdr" style="margin-top:4px">
+        <span class="sec-title">KPI bonuslar</span>
+        <span class="sec-add" onclick="Admin.kpiForm(${w.id})">+</span>
+      </div>
+      <div class="card">${kpiRows}</div>
+      <button class="btn-primary" onclick="Admin.editWorkerForm(${w.id})">Tahrirlash</button>
+      <button class="btn-secondary" onclick="Admin.regenInvite(${w.id})">Yangi tasdiqlash kodi</button>
+      <button class="btn-danger" onclick="Admin.removeWorker(${w.id},'${w.full_name}')">Ishchini o'chirish</button>`);
+  },
+
+  copyInvite(code) {
+    hap.ok(); toast("Kod nusxa olindi");
+    navigator.clipboard?.writeText(code).catch(() => {
+      const link = `https://t.me/${BOT_USERNAME}?start=invite_${code}`;
+      navigator.clipboard?.writeText(link);
+    });
+  },
+
+  kpiForm(wid) {
+    pushView(async () => {
+      const now = new Date();
+      setContent(`
+        <div class="sec-hdr"><span class="sec-title">KPI bonus qo'shish</span></div>
+        <div class="card card-full">
+          <div class="form-group">
+            <label class="form-label">Yil</label>
+            <input class="form-input" type="number" id="kpi-yr" value="${now.getFullYear()}" min="2020" max="2099"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Oy</label>
+            <select class="form-input" id="kpi-mo">
+              ${["Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentabr","Oktabr","Noyabr","Dekabr"]
+                .map((m,i)=>`<option value="${i+1}"${i===now.getMonth()?" selected":""}>${m}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Miqdor (so'm)</label>
+            <input class="form-input" type="number" id="kpi-amt" placeholder="Masalan: 500000" min="0"/>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Izoh (ixtiyoriy)</label>
+            <input class="form-input" id="kpi-note" placeholder="Bonus sababi"/>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="Admin.saveKpi(${wid})">Saqlash</button>`);
+    });
+  },
+
+  async saveKpi(wid) {
+    hap.light();
+    const yr  = parseInt(document.getElementById("kpi-yr")?.value)||0;
+    const mo  = parseInt(document.getElementById("kpi-mo")?.value)||0;
+    const amt = parseInt(document.getElementById("kpi-amt")?.value)||0;
+    const note= document.getElementById("kpi-note")?.value.trim()||null;
+    if (!yr||!mo) { hap.warn(); toast("Yil va oyni kiriting"); return; }
+    try {
+      await api(`/api/admin/workers/${wid}/kpi`,{method:"POST",body:{year:yr,month:mo,amount:amt,note}});
+      hap.ok(); toast("KPI saqlandi");
+      popView();
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+
+  editWorkerForm(wid) {
+    pushView(async () => {
+      const [w, positions, schedules] = await Promise.all([
+        api(`/api/admin/workers/${wid}`),
+        getLookup("positions"),
+        getLookup("schedules"),
+      ]);
+      const isCustom = !w.schedule && (w.custom_days||[]).length > 0;
+      const existingDays = {};
+      (w.custom_days||[]).forEach(d => existingDays[d.day_of_week] = d);
+      const dayNames = ["Dushanba","Seshanba","Chorshanba","Payshanba","Juma","Shanba","Yakshanba"];
+      const customDays = dayNames.map((name,i) => {
+        const ex = existingDays[i];
+        const st  = ex?.start_time || (i<5?"09:00":"09:00");
+        const et  = ex?.end_time   || (i<5?"18:00":"18:00");
+        const wd  = ex ? ex.is_work_day : i<5;
+        return `<div style="margin-bottom:10px">
+          <div style="font-size:12px;color:var(--hint);font-weight:600;margin-bottom:6px">${name}</div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input type="time" class="form-input" id="ec-${i}-st" value="${st}" style="flex:1"/>
+            <span style="color:var(--hint)">–</span>
+            <input type="time" class="form-input" id="ec-${i}-et" value="${et}" style="flex:1"/>
+            <label style="display:flex;align-items:center;gap:4px;flex-shrink:0;font-size:12px;cursor:pointer">
+              <input type="checkbox" id="ec-${i}-wd" ${wd?"checked":""} style="width:16px;height:16px">Ish</label>
+          </div>
+        </div>`;
+      }).join("");
+
+      setContent(`
+        <div class="sec-hdr"><span class="sec-title">${w.full_name} — Tahrirlash</span></div>
+        <div class="card card-full">
+          <div class="form-group">
+            <label class="form-label">To'liq ism</label>
+            <input class="form-input" id="ew-name" value="${w.full_name}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Lavozim</label>
+            <select class="form-input" id="ew-pos">
+              <option value="">— Tanlang —</option>
+              ${positions.map(p=>`<option value="${p.id}"${p.id===w.position?.id?" selected":""}>${p.name}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Oylik maosh (so'm)</label>
+            <input class="form-input" type="number" id="ew-sal" value="${w.salary||""}" placeholder="Masalan: 3000000" min="0"/>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Ish jadvali</label>
+            <select class="form-input" id="ew-sc" onchange="Admin._toggleEditCustomDays(this.value)">
+              <option value="">— Tanlang —</option>
+              ${schedules.map(s=>`<option value="${s.id}"${s.id===w.schedule?.id?" selected":""}>${s.name} (${s.start_time}–${s.end_time})</option>`).join("")}
+              <option value="custom"${isCustom?" selected":""}>⚙️ Custom jadval (har kun alohida)</option>
+            </select>
+          </div>
+        </div>
+        <div id="edit-custom-days-wrap" style="display:${isCustom?"block":"none"}">
+          <div class="sec-hdr"><span class="sec-title">Kunlik jadval</span></div>
+          <div class="card card-full">${customDays}</div>
+        </div>
+        <button class="btn-primary" onclick="Admin.saveWorkerEdit(${wid})">Saqlash</button>`);
+    }, {wid});
+  },
+
+  _toggleEditCustomDays(val) {
+    document.getElementById("edit-custom-days-wrap").style.display = val==="custom" ? "block" : "none";
+  },
+
+  async saveWorkerEdit(wid) {
+    hap.light();
+    const name  = document.getElementById("ew-name")?.value.trim();
+    const pos   = parseInt(document.getElementById("ew-pos")?.value)||null;
+    const scVal = document.getElementById("ew-sc")?.value;
+    const sc    = scVal==="custom" ? null : (parseInt(scVal)||null);
+    const sal   = parseInt(document.getElementById("ew-sal")?.value)||null;
+    if (!name) { hap.warn(); toast("Ism kiriting"); return; }
+    try {
+      await api(`/api/admin/workers/${wid}`,{method:"PUT",body:{
+        full_name:name, position_id:pos, schedule_id:sc, salary:sal}});
+      if (scVal==="custom") {
+        const days=[];
+        for(let i=0;i<7;i++) days.push({
+          day_of_week:i,
+          start_time:document.getElementById(`ec-${i}-st`)?.value||"09:00",
+          end_time:document.getElementById(`ec-${i}-et`)?.value||"18:00",
+          is_work_day:document.getElementById(`ec-${i}-wd`)?.checked??true,
+        });
+        await api(`/api/admin/workers/${wid}/custom_schedule`,{method:"POST",body:{days}});
+      } else if (sc) {
+        await api(`/api/admin/workers/${wid}/custom_schedule`,{method:"DELETE"});
+      }
+      hap.ok(); toast("Saqlandi");
+      popView();
+      S.stack[S.stack.length-1]?.renderFn({wid});
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+
+  async regenInvite(wid) {
+    hap.light();
+    tg.showConfirm("Yangi taklif kodi yaratilsinmi? Eski kod bekor bo'ladi.", async ok => {
+      if (!ok) return;
+      try {
+        await api(`/api/admin/workers/${wid}/invite`,{method:"POST"});
+        hap.ok(); toast("Yangi kod yaratildi");
+        popView(); setTimeout(()=>Admin.workerDetail(wid),100);
+      } catch(e) { hap.err(); tg.showAlert(e.message); }
+    });
+  },
+
+  async removeWorker(wid, name) {
+    hap.med();
+    tg.showConfirm(`"${name}" ni o'chirishni tasdiqlaysizmi?`, async ok => {
+      if (!ok) return;
+      try {
+        await api(`/api/admin/workers/${wid}`,{method:"DELETE"});
+        hap.ok(); toast("O'chirildi");
+        popView(); S.lookups={};
+      } catch(e) { hap.err(); tg.showAlert(e.message); }
+    });
+  },
+
+  async addWorkerForm() {
+    pushView(async () => {
+      const [branches, positions, schedules] = await Promise.all([
+        getLookup("branches"), getLookup("positions"), getLookup("schedules")]);
+      const days = ["Dushanba","Seshanba","Chorshanba","Payshanba","Juma","Shanba","Yakshanba"];
+      const customDays = days.map((d,i)=>`
+        <div style="margin-bottom:10px">
+          <div style="font-size:12px;color:var(--hint);font-weight:600;margin-bottom:6px">${d}</div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input type="time" class="form-input" id="cd-${i}-st" value="${i<5?"09:00":"09:00"}" style="flex:1"/>
+            <span style="color:var(--hint)">–</span>
+            <input type="time" class="form-input" id="cd-${i}-et" value="${i<5?"18:00":"18:00"}" style="flex:1"/>
+            <label style="display:flex;align-items:center;gap:4px;flex-shrink:0;font-size:12px;cursor:pointer">
+              <input type="checkbox" id="cd-${i}-wd" ${i<5?"checked":""} style="width:16px;height:16px">Ish</label>
+          </div>
+        </div>`).join("");
+      setContent(`
+        <div class="sec-hdr"><span class="sec-title">Yangi ishchi</span></div>
+        <div class="card card-full">
+          <div class="form-group">
+            <label class="form-label">To'liq ism</label>
+            <input class="form-input" id="nw-name" placeholder="Ism Familiya"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Filial</label>
+            <select class="form-input" id="nw-br">
+              <option value="">— Tanlang —</option>
+              ${branches.map(b=>`<option value="${b.id}">${b.name}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Lavozim</label>
+            <select class="form-input" id="nw-pos">
+              <option value="">— Tanlang —</option>
+              ${positions.map(p=>`<option value="${p.id}">${p.name}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Oylik maosh (so'm)</label>
+            <input class="form-input" type="number" id="nw-sal" placeholder="Masalan: 3000000" min="0"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ish jadvali</label>
+            <select class="form-input" id="nw-sc" onchange="Admin._toggleCustomDays(this.value)">
+              <option value="">— Tanlang —</option>
+              ${schedules.map(s=>`<option value="${s.id}">${s.name} (${s.start_time}–${s.end_time})</option>`).join("")}
+              <option value="custom">⚙️ Custom jadval (har kun alohida)</option>
+            </select>
+          </div>
+        </div>
+        <div id="custom-days-wrap" style="display:none">
+          <div class="sec-hdr"><span class="sec-title">Kunlik jadval</span></div>
+          <div class="card card-full">${customDays}</div>
+        </div>
+        <button class="btn-primary" onclick="Admin.createWorker()">Yaratish</button>`);
+    });
+  },
+
+  _toggleCustomDays(val) {
+    document.getElementById("custom-days-wrap").style.display = val==="custom" ? "block" : "none";
+  },
+
+  async createWorker() {
+    hap.light();
+    const name  = document.getElementById("nw-name")?.value.trim();
+    const br    = parseInt(document.getElementById("nw-br")?.value)||0;
+    const pos   = parseInt(document.getElementById("nw-pos")?.value)||0;
+    const scVal = document.getElementById("nw-sc")?.value;
+    const sc    = scVal==="custom" ? null : (parseInt(scVal)||null);
+    const sal   = parseInt(document.getElementById("nw-sal")?.value)||null;
+    if (!name||!br||!pos||!scVal) { hap.warn(); toast("Barcha maydonlarni to'ldiring"); return; }
+    try {
+      const data = await api("/api/admin/workers",{method:"POST",body:{
+        full_name:name, branch_id:br, position_id:pos, schedule_id:sc, salary:sal}});
+      if (scVal==="custom") {
+        const days=[];
+        for(let i=0;i<7;i++) days.push({
+          day_of_week:i,
+          start_time:document.getElementById(`cd-${i}-st`)?.value||"09:00",
+          end_time:document.getElementById(`cd-${i}-et`)?.value||"18:00",
+          is_work_day:document.getElementById(`cd-${i}-wd`)?.checked??true,
+        });
+        await api(`/api/admin/workers/${data.worker.id}/custom_schedule`,{method:"POST",body:{days}});
+      }
+      hap.ok();
+      setContent(`
+        <div class="card" style="text-align:center;padding:28px 16px">
+          <div style="font-size:17px;font-weight:800;margin-bottom:6px">Ishchi yaratildi</div>
+          <div style="font-size:14px;color:var(--hint)">Kodni ishchiga yuboring</div>
+        </div>
+        <div class="sec-hdr"><span class="sec-title">Tasdiqlash kodi</span></div>
+        ${inviteBox(data.invite_link)}`);
+      S.lookups={};
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+
+  async renderLeaves() {
+    const leaves = await api("/api/admin/leaves");
+    if (!leaves.length) { setContent(emptyState("T","Kutilayotgan so'rovlar yo'q")); return; }
+    setContent(`
+      <div class="sec-hdr">
+        <span class="sec-title">Kutilmoqda</span>
+        <span class="sec-count">${leaves.length} ta</span>
+      </div>
+      ${leaves.map(lv => `
+        <div class="leave-card" id="lvc-${lv.id}">
+          <div class="leave-body">
+            <div class="leave-hdr">
+              <div>
+                <div class="leave-name">${lv.worker_name}</div>
+                <div class="leave-dates">${fmtDate(lv.start_date)} — ${fmtDate(lv.end_date)}</div>
+                <div class="leave-meta">${lv.days} kun${lv.created_at?" · "+lv.created_at:""}</div>
+              </div>
+            </div>
+            <div class="leave-reason">${lv.reason}</div>
+            <div class="leave-acts">
+              <button class="la-btn approve" onclick="Admin.reviewLeave(${lv.id},'approve')">Tasdiqlash</button>
+              <button class="la-btn reject"  onclick="Admin.reviewLeave(${lv.id},'reject')">Rad etish</button>
+            </div>
+          </div>
+        </div>`).join("")}`);
+  },
+
+  async reviewLeave(id, action) {
+    hap.light();
+    const msg = action==="approve" ? "Tasdiqlaysizmi?" : "Rad etasizmi?";
+    tg.showConfirm(msg, async ok => {
+      if (!ok) return;
+      try {
+        await api(`/api/admin/leaves/${id}/review`,{method:"POST",body:{action}});
+        document.getElementById(`lvc-${id}`)?.remove();
+        hap.ok(); toast(action==="approve"?"Tasdiqlandi":"Rad etildi");
+        if (!document.querySelector("[id^='lvc-']"))
+          setContent(emptyState("T","Kutilayotgan so'rovlar yo'q"));
+      } catch(e) { hap.err(); tg.showAlert(e.message); }
+    });
+  },
+
+  renderReport() {
+    const mon = thisMonth();
+    setContent(`
+      <div class="sec-hdr"><span class="sec-title">Excel Hisobot</span></div>
+      <div class="card card-full">
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label">Oy</label>
+          <input class="form-input" type="month" id="rep-month" value="${mon}"/>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="Admin.downloadReport()">Hisobotni yuklab olish</button>
+      <div class="info-box" style="margin-top:10px">
+        <p>Hisobot generatsiya qilinadi va brauzerda ochiladi.</p>
+      </div>`);
+  },
+
+  async downloadReport() {
+    hap.light();
+    const month = document.getElementById("rep-month")?.value;
+    if (!month) { hap.warn(); toast("Oy tanlang"); return; }
+    try {
+      const data = await api("/api/admin/report",{method:"POST",body:{month}});
+      hap.ok();
+      tg.openLink(`${API}/api/report/file/${data.token}`);
+      toast("Hisobot yuklanmoqda");
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+
+  async renderAttEdit() {
+    const workers = await api("/api/admin/workers");
+    if (!workers.length) { setContent(emptyState("X","Xodimlar yo'q")); return; }
+    setContent(`
+      <div class="sec-hdr"><span class="sec-title">Xodim tanlang</span></div>
+      <div class="card">
+        ${workers.map(w => `
+          <div class="list-item tap" onclick="Admin.attEditWorker(${w.id},'${w.full_name}')">
+            <div class="li-av">${initials(w.full_name)}</div>
+            <div class="li-info">
+              <div class="li-name">${w.full_name}</div>
+              <div class="li-sub">${w.branch?.name||""}</div>
+            </div>
+            <div class="li-right"><span class="chevron">›</span></div>
+          </div>`).join("")}
+      </div>`);
+  },
+
+  attEditWorker(wid, wname) {
+    pushView(async () => {
+      const recs = await api(`/api/admin/attendance/${wid}?month=${thisMonth()}`);
+      const mon = thisMonth();
+      setContent(`
+        <div class="card card-full">
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">${wname} — Oy</label>
+            <input class="form-input" type="month" id="ae-month" value="${mon}"
+              onchange="Admin._loadAttRecs(${wid},'${wname}')"/>
+          </div>
+        </div>
+        <div id="ae-list">${Admin._attRecRows(recs)}</div>`);
+    }, {wid, wname});
+  },
+
+  async _loadAttRecs(wid, wname) {
+    const month = document.getElementById("ae-month")?.value || thisMonth();
+    const recs = await api(`/api/admin/attendance/${wid}?month=${month}`);
+    document.getElementById("ae-list").innerHTML = Admin._attRecRows(recs);
+  },
+
+  _attRecRows(recs) {
+    if (!recs.length) return emptyState("H","Bu oyda yozuvlar yo'q");
+    return `<div class="sec-hdr" style="margin-top:4px"><span class="sec-title">Yozuvlar</span></div>
+      <div class="card">${recs.map(r => `
+        <div class="list-item tap" onclick="Admin.editAttRecord(${JSON.stringify(r).replace(/"/g,'&quot;')})">
+          <div class="li-info">
+            <div class="li-name">${fmtDate(r.date)}</div>
+            <div class="li-sub">${r.check_in||"–"} — ${r.check_out||"–"}
+              ${r.admin_note?`· ${r.admin_note}`:""}</div>
+          </div>
+          <div class="li-right">${statusChip(r.status,false)}<span class="chevron"> ›</span></div>
+        </div>`).join("")}</div>`;
+  },
+
+  editAttRecord(r) {
+    pushView(async () => {
+      const statuses = ["present","late","absent","on_leave","holiday"];
+      const labels   = ["Keldi","Kech keldi","Kelmadi","Ta'tilda","Bayram"];
+      setContent(`
+        <div class="sec-hdr"><span class="sec-title">${fmtDate(r.date)} — Tahrirlash</span></div>
+        <div class="card card-full">
+          <div class="form-group">
+            <label class="form-label">Kelish vaqti</label>
+            <input class="form-input" type="time" id="ea-ci" value="${r.check_in||""}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ketish vaqti</label>
+            <input class="form-input" type="time" id="ea-co" value="${r.check_out||""}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Holat</label>
+            <select class="form-input" id="ea-st">
+              ${statuses.map((s,i)=>
+                `<option value="${s}"${s===r.status?" selected":""}>${labels[i]}</option>`
+              ).join("")}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Admin izohi</label>
+            <input class="form-input" id="ea-note" value="${r.admin_note||""}" placeholder="Izohlang"/>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="Admin.saveAttEdit(${r.id})">Saqlash</button>`);
+    }, {r});
+  },
+
+  async saveAttEdit(attId) {
+    hap.light();
+    const ci   = document.getElementById("ea-ci")?.value||null;
+    const co   = document.getElementById("ea-co")?.value||null;
+    const st   = document.getElementById("ea-st")?.value;
+    const note = document.getElementById("ea-note")?.value.trim();
+    try {
+      await api("/api/admin/attendance/edit",{method:"POST",body:{
+        attendance_id:attId, check_in:ci||null, check_out:co||null,
+        status:st, note:note||null}});
+      hap.ok(); toast("Saqlandi");
+      popView();
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+//  SUPERADMIN MODULE
+// ════════════════════════════════════════════════════════════════════════════
+const SA = {
+
+  async renderDashboard() {
+    const s = await api("/api/superadmin/stats");
+    const dayStr = new Date().toLocaleDateString("uz-UZ",{day:"numeric",month:"long",year:"numeric"});
+    setContent(`
+      <div class="card">
+        <div style="text-align:center;padding:16px 16px 8px">
+          <div style="font-size:12px;color:var(--hint);margin-bottom:4px">${dayStr}</div>
+          <div style="font-size:18px;font-weight:800">Tizim ko'rsatkichlari</div>
+        </div>
+      </div>
+      <div class="stats-row two">
+        <div class="stat green"><div class="stat-n">${s.checked_in_today}</div>
+          <div class="stat-l">Bugun keldi</div></div>
+        <div class="stat orange"><div class="stat-n">${s.pending_leaves}</div>
+          <div class="stat-l">Ta'til kutilmoqda</div></div>
+      </div>
+      <div class="stats-row">
+        <div class="stat blue"><div class="stat-n">${s.total_workers}</div>
+          <div class="stat-l">Xodimlar</div></div>
+        <div class="stat blue"><div class="stat-n">${s.total_admins}</div>
+          <div class="stat-l">Adminlar</div></div>
+        <div class="stat blue"><div class="stat-n">${s.total_branches}</div>
+          <div class="stat-l">Filiallar</div></div>
+      </div>
+      <div class="info-box">
+        <p>Tizimni boshqarish uchun pastdagi tablardan foydalaning.</p>
+      </div>`);
+  },
+
+  async renderWorkers() { await Admin.renderWorkers(); },
+
+  renderReport() {
+    const mon = thisMonth();
+    setContent(`
+      <div class="sec-hdr"><span class="sec-title">Excel Hisobot</span></div>
+      <div class="card card-full">
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label">Oy</label>
+          <input class="form-input" type="month" id="rep-month-sa" value="${mon}"/>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="SA.downloadReport()">Hisobotni yuklab olish</button>
+      <div class="info-box" style="margin-top:10px">
+        <p>Barcha filiallar bo'yicha umumiy hisobot generatsiya qilinadi.</p>
+      </div>`);
+  },
+
+  async downloadReport() {
+    hap.light();
+    const month = document.getElementById("rep-month-sa")?.value;
+    if (!month) { hap.warn(); toast("Oy tanlang"); return; }
+    try {
+      const data = await api("/api/admin/report",{method:"POST",body:{month}});
+      hap.ok();
+      tg.openLink(`${API}/api/report/file/${data.token}`);
+      toast("Hisobot yuklanmoqda");
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+
+  async renderBranches() {
+    const branches = await api("/api/superadmin/branches");
+    setContent(`
+      <div class="sec-hdr">
+        <span class="sec-title">Filiallar</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="sec-count">${branches.length} ta</span>
+          <span class="sec-add" onclick="SA.addBranchForm()">+</span>
+        </div>
+      </div>
+      ${branches.length ? branches.map(b => `
+        <div class="branch-card" onclick="SA.branchDetail(${b.id})">
+          <div class="branch-ico">F</div>
+          <div class="branch-info">
+            <div class="branch-name">${b.name}</div>
+            <div class="branch-meta">Radius: ${b.radius}m · ${b.lat.toFixed(4)}, ${b.lon.toFixed(4)}</div>
+          </div>
+          <span class="chevron">›</span>
+        </div>`).join("") : emptyState("F","Filiallar yo'q","Yangi filial qo'shing")}`);
+  },
+
+  branchDetail(bid) {
+    pushView(async () => {
+      const branches = await api("/api/superadmin/branches");
+      const b = branches.find(x=>x.id===bid);
+      if (!b) { setContent(emptyState("!","Filial topilmadi")); return; }
+      setContent(`
+        <div class="sec-hdr"><span class="sec-title">${b.name}</span></div>
+        <div class="card">
+          <div class="card-row"><span class="row-label">Nomi</span>
+            <span class="row-value">${b.name}</span></div>
+          <div class="card-row"><span class="row-label">Radius</span>
+            <span class="row-value">${b.radius} m</span></div>
+          <div class="card-row"><span class="row-label">Koordinatalar</span>
+            <span class="row-value">${b.lat.toFixed(5)}, ${b.lon.toFixed(5)}</span></div>
+        </div>
+        <button class="btn-secondary" onclick="SA.editBranchForm(${JSON.stringify(b).replace(/"/g,'&quot;')})">
+          Tahrirlash</button>
+        <button class="btn-danger" onclick="SA.deleteBranch(${b.id},'${b.name}')">
+          O'chirish</button>`);
+    }, {bid});
+  },
+
+  addBranchForm() {
+    pushView(async () => {
+      setContent(`
+        <div class="sec-hdr"><span class="sec-title">Yangi filial</span></div>
+        <div class="card card-full">
+          <div class="form-group">
+            <label class="form-label">Nomi</label>
+            <input class="form-input" id="nb-name" placeholder="Filial nomi"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Radius (metr)</label>
+            <input class="form-input" type="number" id="nb-r" value="100" min="10" max="2000"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Kenglik (Latitude)</label>
+            <input class="form-input" type="number" id="nb-lat" step="0.00001" placeholder="41.29950"/>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Uzunlik (Longitude)</label>
+            <input class="form-input" type="number" id="nb-lon" step="0.00001" placeholder="69.24007"/>
+          </div>
+        </div>
+        <button class="btn-secondary" onclick="SA.fillCurrentLocation()">Joriy joylashuvni olish</button>
+        <button class="btn-primary" style="margin-top:8px" onclick="SA.createBranch()">Yaratish</button>`);
+    });
+  },
+
+  fillCurrentLocation() {
+    navigator.geolocation.getCurrentPosition(pos => {
+      document.getElementById("nb-lat").value = pos.coords.latitude.toFixed(6);
+      document.getElementById("nb-lon").value = pos.coords.longitude.toFixed(6);
+      hap.ok(); toast("Joylashuv olindi");
+    }, () => { hap.err(); toast("GPS xatosi"); });
+  },
+
+  async createBranch() {
+    hap.light();
+    const name = document.getElementById("nb-name")?.value.trim();
+    const r    = parseInt(document.getElementById("nb-r")?.value)||0;
+    const lat  = parseFloat(document.getElementById("nb-lat")?.value)||0;
+    const lon  = parseFloat(document.getElementById("nb-lon")?.value)||0;
+    if (!name||!r||!lat||!lon) { hap.warn(); toast("Barcha maydonlarni to'ldiring"); return; }
+    try {
+      await api("/api/superadmin/branches",{method:"POST",body:{name,lat,lon,radius:r}});
+      hap.ok(); toast("Filial yaratildi");
+      popView(); S.lookups={};
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+
+  editBranchForm(b) {
+    pushView(async () => {
+      setContent(`
+        <div class="sec-hdr"><span class="sec-title">${b.name} — Tahrirlash</span></div>
+        <div class="card card-full">
+          <div class="form-group">
+            <label class="form-label">Nomi</label>
+            <input class="form-input" id="eb-name" value="${b.name}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Radius (metr)</label>
+            <input class="form-input" type="number" id="eb-r" value="${b.radius}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Kenglik (Latitude)</label>
+            <input class="form-input" type="number" id="eb-lat" step="0.00001" value="${b.lat}"/>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Uzunlik (Longitude)</label>
+            <input class="form-input" type="number" id="eb-lon" step="0.00001" value="${b.lon}"/>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="SA.saveBranch(${b.id})">Saqlash</button>`);
+    });
+  },
+
+  async saveBranch(bid) {
+    hap.light();
+    const name = document.getElementById("eb-name")?.value.trim();
+    const r    = parseInt(document.getElementById("eb-r")?.value)||0;
+    const lat  = parseFloat(document.getElementById("eb-lat")?.value)||0;
+    const lon  = parseFloat(document.getElementById("eb-lon")?.value)||0;
+    if (!name||!r) { hap.warn(); toast("Barcha maydonlarni to'ldiring"); return; }
+    try {
+      await api(`/api/superadmin/branches/${bid}`,{method:"PUT",body:{name,lat,lon,radius:r}});
+      hap.ok(); toast("Saqlandi");
+      popView(); popView(); S.lookups={};
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+
+  async deleteBranch(bid, name) {
+    hap.med();
+    tg.showConfirm(`"${name}" filialini o'chirishni tasdiqlaysizmi?`, async ok => {
+      if (!ok) return;
+      try {
+        await api(`/api/superadmin/branches/${bid}`,{method:"DELETE"});
+        hap.ok(); toast("Filial o'chirildi");
+        popView(); popView(); S.lookups={};
+      } catch(e) { hap.err(); tg.showAlert(e.message); }
+    });
+  },
+
+  async renderPositions() {
+    const positions = await api("/api/superadmin/positions");
+    setContent(`
+      <div class="sec-hdr">
+        <span class="sec-title">Lavozimlar</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="sec-count">${positions.length} ta</span>
+          <span class="sec-add" onclick="SA.addPositionForm()">+</span>
+        </div>
+      </div>
+      ${positions.length ? `<div class="card">${positions.map(p => `
+        <div class="list-item">
+          <div class="li-info"><div class="li-name">${p.name}</div></div>
+          <div class="li-right" style="gap:4px">
+            <button onclick="SA.editPositionForm(${p.id},'${p.name}')"
+              style="background:rgba(59,130,246,.1);border:none;color:var(--blue);
+              border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer">
+              Tahrirla</button>
+            <button onclick="SA.deletePosition(${p.id},'${p.name}')"
+              style="background:rgba(239,68,68,.1);border:none;color:var(--red);
+              border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer">
+              O'chir</button>
+          </div>
+        </div>`).join("")}</div>` : emptyState("L","Lavozimlar yo'q")}`);
+  },
+
+  addPositionForm() {
+    pushView(async () => {
+      setContent(`
+        <div class="sec-hdr"><span class="sec-title">Yangi lavozim</span></div>
+        <div class="card card-full">
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Lavozim nomi</label>
+            <input class="form-input" id="np-name" placeholder="Masalan: Kassir"/>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="SA.createPosition()">Yaratish</button>`);
+    });
+  },
+
+  async createPosition() {
+    hap.light();
+    const name = document.getElementById("np-name")?.value.trim();
+    if (!name) { hap.warn(); toast("Nomi kiriting"); return; }
+    try {
+      await api("/api/superadmin/positions",{method:"POST",body:{name}});
+      hap.ok(); toast("Lavozim yaratildi");
+      popView(); S.lookups={};
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+
+  editPositionForm(pid, pname) {
+    pushView(async () => {
+      setContent(`
+        <div class="sec-hdr"><span class="sec-title">Lavozimni tahrirlash</span></div>
+        <div class="card card-full">
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Lavozim nomi</label>
+            <input class="form-input" id="ep-name" value="${pname}"/>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="SA.savePosition(${pid})">Saqlash</button>`);
+    });
+  },
+
+  async savePosition(pid) {
+    hap.light();
+    const name = document.getElementById("ep-name")?.value.trim();
+    if (!name) { hap.warn(); toast("Nomi kiriting"); return; }
+    try {
+      await api(`/api/superadmin/positions/${pid}`,{method:"PUT",body:{name}});
+      hap.ok(); toast("Saqlandi");
+      popView(); S.lookups={};
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+
+  async deletePosition(pid, name) {
+    hap.med();
+    tg.showConfirm(`"${name}" lavozimini o'chirishni tasdiqlaysizmi?`, async ok => {
+      if (!ok) return;
+      try {
+        await api(`/api/superadmin/positions/${pid}`,{method:"DELETE"});
+        hap.ok(); toast("O'chirildi");
+        await SA.renderPositions(); S.lookups={};
+      } catch(e) { hap.err(); tg.showAlert(e.message); }
+    });
+  },
+
+  async renderSchedules() {
+    const scs = await api("/api/superadmin/schedules");
+    setContent(`
+      <div class="sec-hdr">
+        <span class="sec-title">Ish jadvallari</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="sec-count">${scs.length} ta</span>
+          <span class="sec-add" onclick="SA.addScheduleForm()">+</span>
+        </div>
+      </div>
+      ${scs.length ? `<div class="card">${scs.map(sc => `
+        <div class="list-item">
+          <div class="li-info">
+            <div class="li-name">${sc.name}</div>
+            <div class="li-sub">${sc.start_time}–${sc.end_time}
+              ${sc.lunch_start?`· Tushlik: ${sc.lunch_start}–${sc.lunch_end}`:""}
+              · Kech: >${sc.late_threshold}d</div>
+          </div>
+          <div class="li-right">
+            <button onclick="SA.deleteSchedule(${sc.id},'${sc.name}')"
+              style="background:rgba(239,68,68,.1);border:none;color:var(--red);
+              border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer">
+              O'chir</button>
+          </div>
+        </div>`).join("")}</div>` : emptyState("J","Jadvallar yo'q")}`);
+  },
+
+  addScheduleForm() {
+    pushView(async () => {
+      setContent(`
+        <div class="sec-hdr"><span class="sec-title">Yangi jadval</span></div>
+        <div class="card card-full">
+          <div class="form-group">
+            <label class="form-label">Jadval nomi</label>
+            <input class="form-input" id="ns-name" placeholder="Masalan: Standart 9-18"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ish boshlanishi</label>
+            <input class="form-input" type="time" id="ns-st" value="09:00"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ish tugashi</label>
+            <input class="form-input" type="time" id="ns-et" value="18:00"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tushlik boshlanishi (ixtiyoriy)</label>
+            <input class="form-input" type="time" id="ns-ls" value="13:00"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tushlik tugashi (ixtiyoriy)</label>
+            <input class="form-input" type="time" id="ns-le" value="14:00"/>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Kech kelish chegarasi (daqiqa)</label>
+            <input class="form-input" type="number" id="ns-lt" value="15" min="0" max="120"/>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="SA.createSchedule()">Yaratish</button>`);
+    });
+  },
+
+  async createSchedule() {
+    hap.light();
+    const name = document.getElementById("ns-name")?.value.trim();
+    const st   = document.getElementById("ns-st")?.value;
+    const et   = document.getElementById("ns-et")?.value;
+    const ls   = document.getElementById("ns-ls")?.value||null;
+    const le   = document.getElementById("ns-le")?.value||null;
+    const lt   = parseInt(document.getElementById("ns-lt")?.value)||15;
+    if (!name||!st||!et) { hap.warn(); toast("Asosiy maydonlarni to'ldiring"); return; }
+    try {
+      await api("/api/superadmin/schedules",{method:"POST",body:{
+        name, start_time:st, end_time:et,
+        lunch_start:ls||null, lunch_end:le||null, late_threshold:lt}});
+      hap.ok(); toast("Jadval yaratildi");
+      popView(); S.lookups={};
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+
+  async deleteSchedule(sid, name) {
+    hap.med();
+    tg.showConfirm(`"${name}" jadvalini o'chirishni tasdiqlaysizmi?`, async ok => {
+      if (!ok) return;
+      try {
+        await api(`/api/superadmin/schedules/${sid}`,{method:"DELETE"});
+        hap.ok(); toast("O'chirildi");
+        await SA.renderSchedules(); S.lookups={};
+      } catch(e) { hap.err(); tg.showAlert(e.message); }
+    });
+  },
+
+  async renderAdmins() {
+    const admins = await api("/api/superadmin/admins");
+    setContent(`
+      <div class="sec-hdr">
+        <span class="sec-title">Adminlar</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="sec-count">${admins.length} ta</span>
+          <span class="sec-add" onclick="SA.addAdminForm()">+</span>
+        </div>
+      </div>
+      ${admins.length ? `<div class="card">${admins.map(a => `
+        <div class="list-item">
+          <div class="li-av">${initials(a.full_name)}</div>
+          <div class="li-info">
+            <div class="li-name">${a.full_name}</div>
+            <div class="li-sub">${a.branch?.name||"Filial yo'q"} · ${a.telegram_id?"Faol":"Kutilmoqda"}</div>
+          </div>
+          <div class="li-right">
+            <span class="sdot ${a.telegram_id?"green":"orange"}"></span>
+            <button onclick="SA.removeAdmin(${a.id},'${a.full_name}')"
+              style="background:rgba(239,68,68,.1);border:none;color:var(--red);
+              border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer">
+              O'chir</button>
+          </div>
+        </div>`).join("")}</div>` : emptyState("A","Adminlar yo'q")}`);
+  },
+
+  addAdminForm() {
+    pushView(async () => {
+      const branches = await getLookup("branches");
+      setContent(`
+        <div class="sec-hdr"><span class="sec-title">Yangi admin</span></div>
+        <div class="card card-full">
+          <div class="form-group">
+            <label class="form-label">To'liq ism</label>
+            <input class="form-input" id="na-name" placeholder="Ism Familiya"/>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Filial (ixtiyoriy)</label>
+            <select class="form-input" id="na-br">
+              <option value="">— Tanlang —</option>
+              ${branches.map(b=>`<option value="${b.id}">${b.name}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="SA.createAdmin()">Yaratish</button>
+        <div class="info-box" style="margin-top:10px">
+          <p>Yaratilgandan keyin taklif havolasi ko'rsatiladi</p>
+        </div>`);
+    });
+  },
+
+  async createAdmin() {
+    hap.light();
+    const name = document.getElementById("na-name")?.value.trim();
+    const br   = parseInt(document.getElementById("na-br")?.value)||null;
+    if (!name) { hap.warn(); toast("Ism kiriting"); return; }
+    try {
+      const data = await api("/api/superadmin/admins",{method:"POST",body:{full_name:name,branch_id:br}});
+      hap.ok();
+      setContent(`
+        <div class="card" style="text-align:center;padding:28px 16px">
+          <div style="font-size:17px;font-weight:800;margin-bottom:6px">Admin yaratildi</div>
+          <div style="font-size:14px;color:var(--hint)">Kodni adminga yuboring</div>
+        </div>
+        <div class="sec-hdr"><span class="sec-title">Tasdiqlash kodi</span></div>
+        ${inviteBox(data.invite_link)}`);
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+
+  async removeAdmin(aid, name) {
+    hap.med();
+    tg.showConfirm(`"${name}" adminni o'chirishni tasdiqlaysizmi?`, async ok => {
+      if (!ok) return;
+      try {
+        await api(`/api/superadmin/admins/${aid}`,{method:"DELETE"});
+        hap.ok(); toast("O'chirildi");
+        await SA.renderAdmins();
+      } catch(e) { hap.err(); tg.showAlert(e.message); }
+    });
+  },
+
+  async renderSettings() {
+    const s = await api("/api/superadmin/settings");
+    setContent(`
+      <div class="sec-hdr"><span class="sec-title">Bildirishnoma vaqtlari</span></div>
+      <div class="card card-full">
+        <div class="form-group">
+          <label class="form-label">Kelish eslatmasi</label>
+          <input class="form-input" type="time" id="st-cr" value="${s.checkin_reminder_time}"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Kech kelish tekshiruvi</label>
+          <input class="form-input" type="time" id="st-lc" value="${s.late_check_time}"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Kelmadi tekshiruvi</label>
+          <input class="form-input" type="time" id="st-ac" value="${s.absent_check_time}"/>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label">Avto-hisobot vaqti</label>
+          <input class="form-input" type="time" id="st-ar" value="${s.auto_report_time}"/>
+        </div>
+      </div>
+      <div class="sec-hdr" style="margin-top:4px"><span class="sec-title">Qo'shimcha</span></div>
+      <div class="card">
+        <div class="toggle-wrap">
+          <span class="toggle-label">Haftalik avto-hisobot</span>
+          <label class="toggle">
+            <input type="checkbox" id="st-wr" ${s.auto_weekly_report?"checked":""}>
+            <span class="toggle-track"></span>
+            <span class="toggle-thumb"></span>
+          </label>
+        </div>
+        <div class="toggle-wrap">
+          <span class="toggle-label">Bildirishnomalar</span>
+          <label class="toggle">
+            <input type="checkbox" id="st-ne" ${s.notifications_enabled?"checked":""}>
+            <span class="toggle-track"></span>
+            <span class="toggle-thumb"></span>
+          </label>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="SA.saveSettings()">Saqlash</button>`);
+  },
+
+  async saveSettings() {
+    hap.light();
+    const body = {
+      checkin_reminder_time: document.getElementById("st-cr")?.value||null,
+      late_check_time:       document.getElementById("st-lc")?.value||null,
+      absent_check_time:     document.getElementById("st-ac")?.value||null,
+      auto_report_time:      document.getElementById("st-ar")?.value||null,
+      auto_weekly_report:    document.getElementById("st-wr")?.checked,
+      notifications_enabled: document.getElementById("st-ne")?.checked,
+    };
+    try {
+      await api("/api/superadmin/settings",{method:"PUT",body});
+      hap.ok(); toast("Saqlandi");
+    } catch(e) { hap.err(); tg.showAlert(e.message); }
+  },
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+//  BOOT
+// ════════════════════════════════════════════════════════════════════════════
+async function boot() {
+  if (!tg.initData) {
+    setContent(`
+      <div class="card card-full" style="text-align:center;padding:40px 20px">
+        <div style="font-size:18px;font-weight:800;margin-bottom:10px">Sozlanmagan</div>
+        <div style="color:var(--hint);font-size:14px;line-height:1.6">
+          Mini App faqat Telegram orqali ochilganda ishlaydi.
+        </div>
+      </div>`);
+    document.getElementById("h-name").textContent = "HR Panel";
+    document.getElementById("h-sub").textContent  = "Dev rejimi";
+    return;
+  }
+
+  try {
+    S.me = await api("/api/me");
+  } catch(e) {
+    setContent(`
+      <div class="card card-full" style="text-align:center;padding:40px 20px">
+        <div style="font-size:16px;font-weight:700;margin-bottom:8px">Kirish xatosi</div>
+        <div style="color:var(--hint);font-size:14px;line-height:1.6">
+          ${e.message}<br><br>Botni /start bilan qayta ishga tushiring.
+        </div>
+      </div>`);
+    return;
+  }
+
+  const u = S.me;
+  document.getElementById("h-av").textContent   = initials(u.full_name);
+  document.getElementById("h-name").textContent = u.full_name;
+  document.getElementById("h-sub").textContent  = {
+    worker:     u.branch?.name || "Ishchi",
+    admin:      "Admin" + (u.branch?.name ? " · "+u.branch.name : ""),
+    superadmin: "Superadmin",
+  }[u.role] || u.role;
+  const badge = document.getElementById("h-badge");
+  badge.textContent = {worker:"Ishchi",admin:"Admin",superadmin:"Super"}[u.role]||u.role;
+  badge.className   = "role-tag " + u.role;
+
+  buildNav(u.role);
+}
+
+boot();
+</script>
+</body>
+</html>
