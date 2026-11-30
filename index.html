@@ -472,8 +472,11 @@ textarea.form-input{resize:none;line-height:1.5}
 </div>
 <div id="toast"></div>
 
+<!-- Server manzili alohida faylda: tunnel o'zgarsa faqat config.js tahrirlanadi -->
+<script src="config.js"></script>
 <script>
-const API = window.HRBOT_API_URL || "https://configuring-secretariat-personnel-basement.trycloudflare.com";
+// Oxiridagi "/" ni olib tashlaymiz: "https://x.com/" + "/api/me" → "//api/me" bo'lmasligi uchun
+const API = String(window.HRBOT_API_URL || "").trim().replace(/\/+$/, "");
 const BOT_USERNAME = "hr_boshqaruv_bot";
 
 const tg = window.Telegram.WebApp;
@@ -520,14 +523,23 @@ async function api(path, opts={}) {
       signal: ctrl.signal,
     });
   } catch(e) {
-    throw new Error(e.name === "AbortError"
+    // Tunnel o'chgan bo'lsa ham fetch shu yerga tushadi, shuning uchun faqat internetni ayblamaymiz
+    const err = new Error(e.name === "AbortError"
       ? "Server javob bermadi. Qayta urinib ko'ring"
-      : "Internetga ulanishni tekshiring");
+      : "Serverga ulanib bo'lmadi. Internetni tekshiring yoki birozdan keyin urinib ko'ring");
+    err.network = true;
+    throw err;
   } finally {
     clearTimeout(timer);
   }
   const json = await r.json().catch(() => ({}));
   if (!r.ok) {
+    // Cloudflare tunnel o'chganda JSON emas, 502/503/530 HTML sahifa qaytadi
+    if ([502, 503, 504, 530].includes(r.status)) {
+      const err = new Error("Server vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko'ring");
+      err.network = true;
+      throw err;
+    }
     // FastAPI validatsiya xatolarida detail massiv bo'ladi
     const d = json.detail;
     const msg = typeof d === "string" ? d
@@ -2106,14 +2118,30 @@ async function boot() {
     return;
   }
 
+  if (!API) {
+    setContent(`
+      <div class="card card-full" style="text-align:center;padding:40px 20px">
+        <div style="font-size:18px;font-weight:800;margin-bottom:10px">Server manzili ko'rsatilmagan</div>
+        <div style="color:var(--hint);font-size:14px;line-height:1.6">
+          config.js faylida HRBOT_API_URL ni to'ldiring.
+        </div>
+      </div>`);
+    document.getElementById("h-sub").textContent = "Sozlanmagan";
+    return;
+  }
+
   try {
     S.me = await api("/api/me");
   } catch(e) {
+    // Tarmoq xatosida /start yordam bermaydi: qayta urinish tugmasini ko'rsatamiz
+    const hint = e.network
+      ? `<button class="btn-primary" style="margin-top:18px" onclick="setContent(skeletonCard());boot()">Qayta urinish</button>`
+      : `<br><br>Botni /start bilan qayta ishga tushiring.`;
     setContent(`
       <div class="card card-full" style="text-align:center;padding:40px 20px">
-        <div style="font-size:16px;font-weight:700;margin-bottom:8px">Kirish xatosi</div>
+        <div style="font-size:16px;font-weight:700;margin-bottom:8px">${e.network ? "Ulanish xatosi" : "Kirish xatosi"}</div>
         <div style="color:var(--hint);font-size:14px;line-height:1.6">
-          ${esc(e.message)}<br><br>Botni /start bilan qayta ishga tushiring.
+          ${esc(e.message)}${hint}
         </div>
       </div>`);
     return;
